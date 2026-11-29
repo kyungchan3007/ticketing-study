@@ -70,3 +70,7 @@
 - **When** 결과가 없거나 `SUCCEEDED`·`FAILED`가 아닌 콜백이 온다
 - **Then** 응답은 400이고 본문은 `{"code": "VALIDATION_ERROR", "message": <문자열>}`이다
 - **And** 예매 `b1`은 `PENDING` 그대로다
+
+### AC-05-10 예매 아이디에 널 글자가 섞임 (사람 결정)
+- **When** 주소의 예매 아이디에 널 글자가 섞인 올바른 콜백이 온다(`POST /payments/abc%00/callback`)
+- **Then** 응답은 404이고 본문은 `{"code": "NOT_FOUND", "message": <문자열>}`이다(500이 아니다)

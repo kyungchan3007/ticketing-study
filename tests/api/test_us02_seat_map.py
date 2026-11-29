@@ -3,6 +3,9 @@
 AC-02-4(없는 공연, Q9)는 열린 질문이라 테스트하지 않는다.
 """
 
+from fastapi.testclient import TestClient
+
+
 
 def test_us02_ac02_1_all_available_without_header(env):
     """US-02 / AC-02-1: 헤더 없이 P1 좌석맵을 요청하면 2xx, 좌석 A1·A2·A3 정확히 3개가 모두 AVAILABLE"""
@@ -53,3 +56,9 @@ def test_us02_ac02_6_expired_hold_shown_available(env):
     assert env.statuses("P1")["A1"] == "HELD"
     env.at(env.t(minutes=5))
     assert env.statuses("P1")["A1"] == "AVAILABLE"
+
+
+def test_us02_ac02_7_nul_in_performance_id_is_not_found(env):
+    """US-02 / AC-02-7: 공연 아이디에 널 글자가 섞인 좌석맵 요청(GET /performances/P1%00/seats)은 404 NOT_FOUND {code, message}, 500 이 아니다"""
+    client = TestClient(env.app, raise_server_exceptions=False)  # 500 이어도 예외가 아니라 응답으로 받는다
+    env.assert_error(env.seatmap("P1%00", client=client), 404, "NOT_FOUND")

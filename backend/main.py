@@ -71,6 +71,11 @@ def require_user(x_user_id: str | None = Header(default=None)) -> str:
 IDEMPOTENCY_KEY_MAX_LENGTH = 255  # 계약(openapi IdempotencyKey maxLength)과 같다. 문자 수 기준.
 
 
+def has_nul(*values: str) -> bool:
+    """주소 아이디에 널 글자(\\x00)가 있으면 PostgreSQL text 가 받지 못해 DataError(500)가 난다. DB에 닿기 전에 걸러 낸다."""
+    return any("\x00" in v for v in values)
+
+
 def check_idempotency_key(idempotency_key: str | None) -> str:
     if idempotency_key is None or not idempotency_key.strip():
         raise ApiError(400, "VALIDATION_ERROR", "Idempotency-Key 헤더가 필요합니다.")
@@ -117,7 +122,7 @@ def create_app() -> FastAPI:
     def get_seat_map(performance_id: str, request: Request):
         with session_of(request) as session:
             now = clock.get_now()
-            if session.get(Performance, performance_id) is None:
+            if has_nul(performance_id) or session.get(Performance, performance_id) is None:
                 raise ApiError(404, "NOT_FOUND", "공연을 찾을 수 없습니다.")
             seats = session.scalars(
                 select(Seat).where(Seat.performance_id == performance_id).order_by(Seat.position)
@@ -157,7 +162,7 @@ def create_app() -> FastAPI:
     ):
         # 좌석 행 잠금 → 판단 → 변경을 한 트랜잭션에서 한다. 나간 뒤에야 다른 요청이 같은 좌석을 본다.
         with session_of(request) as session, session.begin():
-            seat = lock_seat(session, performance_id, seat_id)
+            seat = None if has_nul(performance_id, seat_id) else lock_seat(session, performance_id, seat_id)
             if seat is None:
                 raise ApiError(404, "NOT_FOUND", "좌석을 찾을 수 없습니다.")
             now = clock.get_now()  # 잠금을 잡은 뒤에 읽는다: 잠금 대기 중 지난 시간이 만료 판단에 반영된다.
@@ -197,7 +202,7 @@ def create_app() -> FastAPI:
         # 요청 형식 검사(401 → 400)를 DB 조회보다 먼저 한다.
         idempotency_key = check_idempotency_key(idempotency_key)
         with session_of(request) as session, session.begin():
-            hold = session.get(Hold, hold_id)  # 홀드 행은 만들어진 뒤 바뀌지 않는다
+            hold = None if has_nul(hold_id) else session.get(Hold, hold_id)  # 홀드 행은 만들어진 뒤 바뀌지 않는다
             if hold is None:
                 raise ApiError(404, "NOT_FOUND", "홀드를 찾을 수 없습니다.")
             # 같은 홀드(=같은 좌석)에 대한 모든 요청을 이 좌석 행 잠금으로 한 줄로 세운다.
@@ -249,7 +254,7 @@ def create_app() -> FastAPI:
     def payment_callback(booking_id: str, body: PaymentCallbackBody, request: Request):
         """모의 결제사의 결과 콜백. 시각은 좌석 잠금 뒤에 읽어 만료를 판단한다."""
         with session_of(request) as session, session.begin():
-            booking = session.get(Booking, booking_id)
+            booking = None if has_nul(booking_id) else session.get(Booking, booking_id)
             if booking is None:
                 raise ApiError(404, "NOT_FOUND", "예매를 찾을 수 없습니다.")
             seat = lock_seat(session, booking.performance_id, booking.seat_id)

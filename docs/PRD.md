@@ -71,7 +71,7 @@ AVAILABLE ──홀드──▶ HELD ──예매 요청──▶ HELD(결제 �
 | 400 | `VALIDATION_ERROR` | 요청 형식 오류: 예매 요청에 `Idempotency-Key` 없음·공백뿐·255자 초과, 콜백 본문의 `result`가 없거나 `SUCCEEDED`·`FAILED`가 아님 |
 | 401 | `UNAUTHORIZED` | 홀드·확정 요청에 `X-User-Id` 헤더 없음, 공백뿐, 255자 초과 |
 | 403 | `FORBIDDEN` | 다른 사용자의 홀드로 확정하려 함 (Q3) |
-| 404 | `NOT_FOUND` | 없는 공연, 없는 좌석 (lead 제안, Q9), 없는 홀드 (Q4), 없는 예매(콜백) |
+| 404 | `NOT_FOUND` | 없는 공연, 없는 좌석 (lead 제안, Q9), 없는 홀드 (Q4), 없는 예매(콜백). 주소 안의 아이디(공연·좌석·홀드·예매)에 널 글자(`\0`)가 섞이면 없는 아이디로 본다(500이 아니다) |
 | 409 | `SEAT_ALREADY_HELD` | 홀드가 만료 전인 좌석을 홀드하려 함(본인 홀드 포함, Q2) |
 | 409 | `SEAT_ALREADY_SOLD` | SOLD 좌석을 홀드하거나, 남이 산 좌석을 확정하려 함 |
 | 409 | `HOLD_EXPIRED` | 만료된 홀드로 확정하려 함 |
@@ -130,6 +130,7 @@ AVAILABLE ──홀드──▶ HELD ──예매 요청──▶ HELD(결제 �
 | Q7 일부 | 좌석맵에서 만료된 HELD는 `AVAILABLE`로 보인다. 홀더·만료 시각 노출 여부는 Q7에 남는다. |
 | Q8 | 공연과 좌석은 시드 데이터로 준비한다. 등록 API는 만들지 않는다. |
 | Q12 일부 | 스택은 Python FastAPI + PostgreSQL. 동시성 제어 방식은 Q12에 남는다. |
+| 아이디의 널 글자 | 주소 안의 공연·좌석·홀드·예매 아이디에 널 글자(`\0`)가 섞이면 404 `NOT_FOUND`. 그 밖의 허용 문자 규칙은 열려 있다. |
 | Q15 | 과부하로 DB 연결 대기(`pool_timeout`)를 넘기면 지금처럼 500 `INTERNAL_ERROR`. 별도 503 응답·`Retry-After`는 두지 않는다. |
 
 ## 11. 열린 질문

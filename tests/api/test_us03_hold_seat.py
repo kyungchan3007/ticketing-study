@@ -3,6 +3,9 @@
 AC-03-7(없는 좌석, Q9)과 "열린 질문에 묶인 경우"(Q1·Q2·Q5)는 테스트하지 않는다.
 """
 
+import pytest
+from fastapi.testclient import TestClient
+
 
 def test_us03_ac03_1_hold_success(env):
     """US-03 / AC-03-1: T0 에 u1 이 A1 을 홀드하면 2xx, 만료 시각 2026-12-01T10:05:00Z, 좌석맵 A1 은 HELD"""
@@ -108,3 +111,11 @@ def test_us03_ac03_8_rehold_by_owner_does_not_extend_expiry(env):
     resp = env.hold("u2", "A1")
     assert resp.status_code == env.ok_status("holdSeat"), resp.text
     assert resp.json()["expires_at"] == "2026-12-01T10:10:00Z"
+
+
+@pytest.mark.parametrize("perf, seat", [("P1", "A1%00"), ("P1%00", "A1")], ids=["nul_in_seat_id", "nul_in_performance_id"])
+def test_us03_ac03_9_nul_in_path_id_is_not_found(env, perf, seat):
+    """US-03 / AC-03-9: u1 이 좌석 아이디나 공연 아이디에 널 글자가 섞인 홀드를 요청하면 404 NOT_FOUND {code, message}(500 이 아니다), A1 은 AVAILABLE 그대로"""
+    client = TestClient(env.app, raise_server_exceptions=False)  # 500 이어도 예외가 아니라 응답으로 받는다
+    env.assert_error(env.hold("u1", seat, perf, client=client), 404, "NOT_FOUND")
+    assert env.statuses("P1")["A1"] == "AVAILABLE"
