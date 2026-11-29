@@ -3,6 +3,9 @@
 공통 준비: T0 u1 이 A1 홀드, T0+1분 예매 요청 → PENDING 예매 b1. AC-05-7(실제 서버 동시 콜백)은 tests/concurrency 에 있다.
 """
 
+from fastapi.testclient import TestClient
+
+
 BAD_BODIES = [{}, {"result": "MAYBE"}, {"result": None}, {"result": "succeeded"}, {"outcome": "SUCCEEDED"}]
 
 
@@ -155,3 +158,9 @@ def test_us05_ac05_9_invalid_result_rejected(env):
         env.assert_error(env.callback(b1, body=body), 400, "VALIDATION_ERROR")
     assert env.booking_status(b1) == "PENDING"
     assert env.statuses("P1")["A1"] == "HELD"
+
+
+def test_us05_ac05_10_nul_in_booking_id_is_not_found(env):
+    """US-05 / AC-05-10: 예매 아이디에 널 글자가 섞인 올바른 콜백(POST /payments/abc%00/callback, {"result": "SUCCEEDED"})은 404 NOT_FOUND {code, message}, 500 이 아니다"""
+    client = TestClient(env.app, raise_server_exceptions=False)  # 500 이어도 예외가 아니라 응답으로 받는다
+    env.assert_error(env.callback("abc%00", "SUCCEEDED", client=client), 404, "NOT_FOUND")

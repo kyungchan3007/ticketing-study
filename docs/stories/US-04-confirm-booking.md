@@ -108,3 +108,8 @@
 - **When** 256자(또는 압축되지 않는 3000자) `X-User-Id`로 `A1` 홀드나 예매를 요청한다
 - **Then** 응답은 401이고 본문은 `{"code": "UNAUTHORIZED", "message": <문자열>}`이다(500이 아니다)
 - **And** 홀드·예매는 만들어지지 않는다. 255자 `X-User-Id`로는 홀드 2xx, 예매 요청 2xx `PENDING`이다
+
+### AC-04-17 홀드 아이디에 널 글자가 섞임 (사람 결정)
+- **When** `u1`이 올바른 `Idempotency-Key`로 주소의 홀드 아이디에 널 글자가 섞인 예매를 요청한다(`POST /holds/abc%00/confirm`)
+- **Then** 응답은 404이고 본문은 `{"code": "NOT_FOUND", "message": <문자열>}`이다(500이 아니다)
+- **And** 예매 줄은 만들어지지 않는다

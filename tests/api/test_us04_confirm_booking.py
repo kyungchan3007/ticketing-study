@@ -381,3 +381,12 @@ def test_us04_ac04_16_user_id_255_chars_allowed(env):
     booking = env.confirm_ok(user, h1)
     assert booking["status"] == "PENDING"
     assert env.booking_rows(hold_id=h1)[0][2] == user
+
+
+def test_us04_ac04_17_nul_in_hold_id_is_not_found(env):
+    """US-04 / AC-04-17: u1 이 올바른 Idempotency-Key 로 홀드 아이디에 널 글자가 섞인 예매를 요청하면(POST /holds/abc%00/confirm) 404 NOT_FOUND {code, message}(500 이 아니다), 예매 줄 0개"""
+    from fastapi.testclient import TestClient
+
+    client = TestClient(env.app, raise_server_exceptions=False)  # 500 이어도 예외가 아니라 응답으로 받는다
+    env.assert_error(env.confirm("u1", "abc%00", env.key(), client=client), 404, "NOT_FOUND")
+    assert env.sql("select count(*) from bookings")[0][0] == 0
