@@ -56,3 +56,12 @@ uv run python scripts/story_report.py
 - `backend.seed.reset`은 지금처럼 예매·홀드·좌석·공연을 모두 지운다.
 - 마이그레이션은 `0002`로 추가하고 `downgrade`로 `0001`에 돌아갈 수 있어야 한다.
 - 시각은 콜백 처리에서도 좌석 잠금 뒤 `clock.get_now()`로 한 번 읽는다.
+
+## 7. 서버 세 대와 Nginx(7장)에서 test와 server가 같이 보는 접점
+HTTP 동작은 PRD 13절과 US-06, `docs/openapi.yaml`(429 `RateLimited`)이 정한다. 그 밖에 test가 기대어도 되는 것은 아래뿐이다.
+- `docker compose up -d --build --wait`로 `postgres`, `app1`, `app2`, `app3`, `nginx`가 뜬다. 서비스 이름은 이 다섯 개 그대로다. 기존처럼 `docker compose up -d --wait postgres`만 띄우는 것도 된다(API·동시성 테스트용).
+- Nginx는 호스트 `127.0.0.1:8080`에서 받는다. 앱 컨테이너는 호스트 포트를 열지 않는다(8080으로만 들어온다).
+- 앱은 환경변수 `APP_ID`(`app1`·`app2`·`app3`)를 읽어 모든 응답에 `X-App-Id: <APP_ID>`를 붙인다. `APP_ID`가 없으면(로컬 uvicorn, TestClient) 헤더를 붙이지 않는다.
+- 세 앱의 DB는 **`tkt_infra`** 다(호스트에서 `postgresql+psycopg://tkt:tkt@localhost:5432/tkt_infra`). `tkt_test`(API·동시성 테스트가 지우는 DB)와 `tkt_server`(사람이 셸·벤치마크에 쓰는 DB)는 쓰지 않는다. 이미 있는 볼륨에서도 `tkt_infra`가 생겨야 한다.
+- test는 호스트에서 `backend.db.migrate`·`backend.seed.reset`을 `tkt_infra` 주소로 불러 데이터를 준비한다(테스트 전용 HTTP 경로는 만들지 않는다).
+- 앱 하나를 멈추고 다시 띄우는 것은 `docker compose stop app2` / `docker compose start app2`(또는 `kill`)로 한다. 테스트는 끝날 때 app2를 다시 띄워 둔다.

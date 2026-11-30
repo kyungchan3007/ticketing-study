@@ -554,3 +554,32 @@ def test_internal_error_code_in_error_schema_enum():
     code = props(deref(spec, spec["components"]["schemas"]["Error"]))["code"]
     missing = {"INTERNAL_ERROR", "FORBIDDEN", "IDEMPOTENCY_KEY_REUSED", "VALIDATION_ERROR"} - set(code.get("enum", []))
     assert not missing, f"Error.code enum 에 {sorted(missing)} 가 없다: {code.get('enum')}"
+
+
+# ---------------------------------------------------------------- US-06 속도 제한(7장)
+@pytest.mark.parametrize("operation_id", ["listPerformances", "getSeatMap", "holdSeat", "confirmBooking", "paymentCallback"])  # 콜백은 접속 주소별로 센다(AC-06-8)
+def test_us06_ac06_2_rate_limited_429_declared(operation_id):
+    """US-06 / AC-06-2: 429 응답이 Retry-After 헤더(1 이상의 정수)와 {code, message} 오류 스키마, code RATE_LIMITED 로 정의돼 있다"""
+    spec = load_spec()
+    _, _, op, _ = find_op(spec, operation_id)
+    assert_error(op, "429", "RATE_LIMITED")
+    header = (responses(op)["429"].get("headers") or {}).get("Retry-After")
+    assert header is not None, "429 응답에 Retry-After 헤더가 없다"
+    assert header["schema"].get("type") == "integer" and header["schema"].get("minimum") == 1, header
+
+
+def test_us06_ac06_2_rate_limited_code_in_error_schema_enum():
+    """US-06 / AC-06-2: components.schemas.Error 의 code enum 에 RATE_LIMITED 가 있다"""
+    spec = load_spec()
+    code = props(deref(spec, spec["components"]["schemas"]["Error"]))["code"]
+    assert "RATE_LIMITED" in code.get("enum", []), f"Error.code enum 에 RATE_LIMITED 가 없다: {code.get('enum')}"
+
+
+@pytest.mark.parametrize("status", ["502", "503", "504"])
+@pytest.mark.parametrize("operation_id", ["listPerformances", "getSeatMap", "holdSeat", "confirmBooking", "paymentCallback"])
+def test_us06_ac06_5_gateway_error_declared_as_error_schema(operation_id, status):
+    """US-06 / AC-06-5: 다섯 operation 모두에 502·503·504 가 {code, message} 오류 스키마이고 code INTERNAL_ERROR 로 명시돼 있다(GatewayError)"""
+    spec = load_spec()
+    _, _, op, _ = find_op(spec, operation_id)
+    assert_error(op, status, "INTERNAL_ERROR")
+

@@ -1,4 +1,5 @@
 import logging
+import os
 import uuid
 import weakref
 from datetime import datetime, timedelta, timezone
@@ -84,9 +85,35 @@ def check_idempotency_key(idempotency_key: str | None) -> str:
     return idempotency_key
 
 
+class AppIdFastAPI(FastAPI):
+    """환경변수 APP_ID 가 있으면 모든 HTTP 응답(처리하지 못한 예외의 500 포함)에 X-App-Id 를 붙인다.
+
+    미들웨어는 500 핸들러(가장 바깥 층)의 응답에 닿지 못하므로, 앱 진입점에서 send 를 감싼다.
+    """
+
+    def __init__(self, *args, app_id: str | None = None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._app_id_header = (b"x-app-id", app_id.encode()) if app_id else None
+
+    async def __call__(self, scope, receive, send):
+        header = self._app_id_header
+        if header is None or scope["type"] != "http":
+            await super().__call__(scope, receive, send)
+            return
+
+        async def send_with_app_id(message):
+            if message["type"] == "http.response.start":
+                message = {**message, "headers": [*message.get("headers", []), header]}
+            await send(message)
+
+        await super().__call__(scope, receive, send_with_app_id)
+
+
 def create_app() -> FastAPI:
     engine = make_engine(database_url())
-    app = FastAPI(title="tkt 좌석 예매 API (MVP)", version="0.1.0")
+    app = AppIdFastAPI(
+        title="tkt 좌석 예매 API (MVP)", version="0.1.0", app_id=os.environ.get("APP_ID") or None
+    )
     app.state.engine = engine
     weakref.finalize(app, engine.dispose)
 
