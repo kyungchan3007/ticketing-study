@@ -12,7 +12,10 @@
     "tests/concurrency/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "tests/concurrency/conftest.py": "e32912f9e3eab565c0b5fc62203d7829e1740c4abb2f653028ee8556fcb8a115",
     "tests/concurrency/test_concurrency.py": "3cba228fb925749dcd92764949a9010adfb34ff97941cfce0167b9bc378fd7a4",
-    "tests/contract/test_openapi.py": "19ccbdd1737f4415303daac5c817ed54a3a7521bc13e41f7345ac1caf07ef55b",
+    "tests/contract/test_openapi.py": "cc989c7e259d2771e63afa96b98d6faa2658a420b73e9bfc1f3c1c055c9730f5",
+    "tests/infra/conftest.py": "f8523a713cf8508d60f9b2f0d35f18361e2e88905dd61e2c044e4ca5d99764f9",
+    "tests/infra/infra_support.py": "7cb06e68bf1705eab524060d6520889b91de636021419c4c842745c8a5c671ed",
+    "tests/infra/test_us06_multi_server.py": "78515dcf688e6f675011b6f9062e3c223d418ae10899f66db4d8c815e87ccb5e",
     "tests/test_smoke.py": "09b57af9eb9c82a19795528b996df79f0a63afe8ae1c75b0ac38fc9b853aa6ad"
   }
 }

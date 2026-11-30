@@ -17,5 +17,58 @@ services:
       timeout: 3s
       retries: 30
 
+  app1: &app
+    # 이미지는 app1 이 한 번만 빌드하고 app2·app3 는 같은 이미지를 쓴다.
+    build:
+      context: ./backend
+      dockerfile: docker/Dockerfile
+    image: tkt-app
+    environment:
+      APP_ID: app1
+      DATABASE_URL: postgresql+psycopg://tkt:tkt@postgres:5432/tkt_infra
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/performances', timeout=3)"]
+      interval: 2s
+      timeout: 4s
+      retries: 30
+
+  app2:
+    <<: *app
+    build: !reset null
+    pull_policy: never
+    environment:
+      APP_ID: app2
+      DATABASE_URL: postgresql+psycopg://tkt:tkt@postgres:5432/tkt_infra
+
+  app3:
+    <<: *app
+    build: !reset null
+    pull_policy: never
+    environment:
+      APP_ID: app3
+      DATABASE_URL: postgresql+psycopg://tkt:tkt@postgres:5432/tkt_infra
+
+  nginx:
+    image: nginx:1.27.5-alpine
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - ./backend/docker/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      app1:
+        condition: service_healthy
+      app2:
+        condition: service_healthy
+      app3:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/nginx-health | grep -q ok"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
 volumes:
   tkt-pgdata:
